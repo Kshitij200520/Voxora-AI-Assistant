@@ -58,12 +58,17 @@ const EXIT_COMMANDS = [
   'end session',
   'stop session',
   'stop listening',
+  'turn off',
+  'turn it off',
+  'shut down',
+  'close',
   'bye',
   'goodbye',
   'exit',
   'alvida',
   'band karo',
   'khatam karo',
+  'ruko',
 ];
 
 export const VoiceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -433,7 +438,14 @@ export const VoiceProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       // Check verbal exit command
       const lower = trimmedText.toLowerCase();
-      const isExit = EXIT_COMMANDS.some((cmd) => lower === cmd || lower.startsWith(cmd));
+      const isExit =
+        EXIT_COMMANDS.some(
+          (cmd) => lower === cmd || lower.startsWith(cmd) || lower.endsWith(cmd) || lower.includes(cmd)
+        ) ||
+        lower.includes('turn off') ||
+        lower.includes('shut down') ||
+        lower.includes('stop session') ||
+        lower.includes('end conversation');
       if (isExit) {
         const farewellMessage =
           language === 'hi-IN'

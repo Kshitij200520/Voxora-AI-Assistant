@@ -224,17 +224,44 @@ Standard Schema:
       };
     });
 
-    const completion = await client.chat.completions.create({
-      model: ENV.GROQ_MODEL,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        ...recentHistory,
-        { role: 'user', content: text },
-      ],
-      response_format: { type: 'json_object' },
-      temperature: 0.1,
-      max_tokens: 1024,
-    });
+    let completion: any;
+    try {
+      completion = await client.chat.completions.create({
+        model: ENV.GROQ_MODEL,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          ...recentHistory,
+          { role: 'user', content: text },
+        ],
+        response_format: { type: 'json_object' },
+        temperature: 0.1,
+        max_tokens: 450, // Reduced from 1024 to stay well under Groq OTPM limit of 1000 tokens
+      });
+    } catch (modelErr: any) {
+      // Automatic fallback if requested model hits OTPM or rate limits (HTTP 429)
+      const isRateLimit =
+        modelErr?.status === 429 ||
+        modelErr?.message?.includes('rate_limit_exceeded') ||
+        modelErr?.message?.includes('Limit') ||
+        modelErr?.message?.includes('too large');
+
+      if (isRateLimit && ENV.GROQ_MODEL !== 'llama-3.3-70b-versatile') {
+        console.warn('⚠️ [Groq] Model rate limit exceeded on primary model. Auto-falling back to llama-3.3-70b-versatile...');
+        completion = await client.chat.completions.create({
+          model: 'llama-3.3-70b-versatile',
+          messages: [
+            { role: 'system', content: systemPrompt },
+            ...recentHistory,
+            { role: 'user', content: text },
+          ],
+          response_format: { type: 'json_object' },
+          temperature: 0.1,
+          max_tokens: 450,
+        });
+      } else {
+        throw modelErr;
+      }
+    }
 
     const content = completion.choices[0]?.message?.content || '{}';
     let parsed: any;
